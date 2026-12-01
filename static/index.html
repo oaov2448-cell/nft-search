@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Gift Scanner</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{--bg:var(--tg-theme-bg-color,#10141f);--card:var(--tg-theme-secondary-bg-color,#1b2230);--text:var(--tg-theme-text-color,#f3f5f8);--muted:var(--tg-theme-hint-color,#9ba6b8);--accent:var(--tg-theme-button-color,#7c5cff);--line:rgba(150,160,180,.18);--green:#32c98a}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif}
+    .wrap{max-width:760px;margin:auto;padding:16px 14px 40px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+    .brand{font-weight:800;letter-spacing:.3px}.pill{font-size:11px;padding:5px 9px;border-radius:20px;background:rgba(50,201,138,.13);color:var(--green)}
+    h1{font-size:25px;margin:6px 0}.muted{color:var(--muted);font-size:13px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+    .stat,.panel,.gift{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}.stat b{font-size:22px;display:block;margin-top:4px}
+    .panel{margin:12px 0}.panel h2{font-size:16px;margin:0 0 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;color:var(--muted);font-size:12px;margin:0 0 5px}input,select{width:100%;padding:11px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;min-width:0}
+    .field{margin-bottom:10px}.btn{border:0;border-radius:11px;padding:12px 14px;background:var(--accent);color:white;font-weight:700;width:100%;font:inherit;cursor:pointer}
+    .btn.secondary{background:transparent;border:1px solid var(--line);color:var(--text)}.btnrow{display:flex;gap:9px}.btnrow>*{flex:1}
+    .tabs{display:flex;gap:8px;overflow:auto;margin:14px 0}.tab{white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:8px 12px;color:var(--muted);background:transparent}
+    .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .gift{margin:10px 0}.gift-head{display:flex;justify-content:space-between;gap:10px}.price{font-weight:800;font-size:18px}.discount{color:var(--green);font-weight:700}
+    .meta{font-size:12px;color:var(--muted);margin:7px 0}.gift-actions{display:flex;gap:8px;margin-top:10px}.gift-actions a,.gift-actions button{flex:1;text-align:center;padding:9px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--text);text-decoration:none;font:inherit}
+    .notice{font-size:12px;color:var(--muted);line-height:1.45}.hidden{display:none!important}.filters-list button{width:auto}.error{color:#ff8585}.empty{text-align:center;padding:22px;color:var(--muted)}
+    @media(max-width:440px){.grid{grid-template-columns:1fr 1fr}.wrap{padding:13px 11px 30px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="brand">💎 GIFT SCANNER</div><span class="pill" id="status">CONNECTING</span></div>
+  <h1>Telegram NFT Marketplace</h1>
+  <div class="muted">Мониторинг коллекционных подарков · цены в TON</div>
+
+  <div class="stats">
+    <div class="stat"><span class="muted">Предложений</span><b id="giftCount">—</b></div>
+    <div class="stat"><span class="muted">Мои фильтры</span><b id="filterCount">—</b></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="market">Маркет</button>
+    <button class="tab" data-tab="filters">Мои фильтры</button>
+    <button class="tab" data-tab="favorites">Избранное</button>
+    <button class="tab" data-tab="account">Аккаунт</button>
+  </div>
+
+  <section id="market">
+    <div class="panel">
+      <h2>🔎 Поиск и фильтры</h2>
+      <div class="field"><label>Коллекция</label><input id="collection" placeholder="Например, Plush Pepe"></div>
+      <div class="grid">
+        <div class="field"><label>Максимальный бюджет, TON</label><input id="maxPrice" type="number" min="0" step="0.01" placeholder="Например, 5"></div>
+        <div class="field"><label>Минимальная скидка, %</label><input id="discount" type="number" min="0" max="99" value="15"></div>
+        <div class="field"><label>Модель</label><input id="model" placeholder="Любая"></div>
+        <div class="field"><label>Символ</label><input id="symbol" placeholder="Любой"></div>
+        <div class="field"><label>Фон</label><input id="backdrop" placeholder="Любой"></div>
+        <div class="field"><label>Редкость от, %</label><input id="rarity" type="number" min="0" max="100" placeholder="Любая"></div>
+        <div class="field"><label>Номер от</label><input id="numMin" type="number" min="1" placeholder="—"></div>
+        <div class="field"><label>Номер до</label><input id="numMax" type="number" min="1" placeholder="—"></div>
+      </div>
+      <div class="field"><label>Название сохранённого поиска</label><input id="filterName" value="Мой поиск"></div>
+      <div class="btnrow"><button class="btn" id="applyBtn">Применить</button><button class="btn secondary" id="saveBtn">Сохранить</button></div>
+    </div>
+    <div class="muted" id="scanInfo"></div>
+    <div id="giftList"></div>
+  </section>
+
+  <section id="filters" class="hidden">
+    <div class="panel"><h2>📌 Сохранённые поиски</h2><div id="filtersList" class="filters-list"></div></div>
+  </section>
+
+  <section id="favorites" class="hidden">
+    <div class="panel"><h2>⭐ Избранное</h2><div id="favoritesList"></div></div>
+  </section>
+
+  <section id="account" class="hidden">
+    <div class="panel">
+      <h2>👤 Аккаунт</h2>
+      <div id="accountInfo" class="muted">Загрузка...</div>
+      <p class="notice">Бесплатный тариф позволяет сохранять ограниченное число фильтров. PRO открывает больше сохранённых поисков. Оплата цифрового доступа внутри Telegram, если включена владельцем, производится в Telegram Stars (XTR), а не в TON.</p>
+      <button class="btn" id="proBtn">Узнать о PRO</button>
+      <div id="adminBox" class="hidden"></div>
+    </div>
+  </section>
+  <p class="notice">Скидка рассчитывается относительно минимальной цены среди предложений, загруженных сканером для той же коллекции и модели. Это оценка, а не гарантия выгодной покупки. Проверяйте актуальную цену в Telegram.</p>
+  <p class="notice error" id="error"></p>
+</div>
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+const initData = tg?.initData || "";
+const devUser = new URLSearchParams(location.search).get("dev_user") || "";
+const headers = {"Content-Type":"application/json"};
+if(initData) headers["X-Telegram-Init-Data"] = initData;
+else if(devUser) headers["X-Dev-User-Id"] = devUser;
+
+let me=null, gifts=[], filters=[], favorites=new Set(), activeTab="market", visibleGifts=[];
+const $ = id => document.getElementById(id);
+async function api(path,opts={}) {
+  const res=await fetch(path,{...opts,headers:{...headers,...(opts.headers||{})}});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.detail || "Ошибка запроса");
+  return data;
+}
+function showError(e){$("error").textContent=e?.message||String(e);}
+function setTab(tab){
+  activeTab=tab;
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  ["market","filters","favorites","account"].forEach(x=>$(x).classList.toggle("hidden",x!==tab));
+  if(tab==="filters") renderFilters();
+  if(tab==="favorites") renderFavorites();
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function readFilter(){
+  const num = id => $(id).value==="" ? null : Number($(id).value);
+  return {
+    name:$("filterName").value||"Мой поиск",
+    collection:$("collection").value.trim(),
+    max_price_ton:num("maxPrice"),
+    min_discount:num("discount")??0,
+    model:$("model").value.trim(), symbol:$("symbol").value.trim(),
+    backdrop:$("backdrop").value.trim(), min_rarity:num("rarity"),
+    number_min:num("numMin"), number_max:num("numMax")
+  };
+}
+function applyFilter(items){
+  const f=readFilter();
+  return items.filter(g=>{
+    const contains=(a,b)=>!b || String(a||"").toLowerCase().includes(b.toLowerCase());
+    const discount=g.floor_ton>0?(g.floor_ton-g.price_ton)/g.floor_ton*100:0;
+    return contains(g.collection,f.collection)&&contains(g.model,f.model)&&
+      contains(g.symbol,f.symbol)&&contains(g.backdrop,f.backdrop)&&
+      (f.max_price_ton===null||g.price_ton<=f.max_price_ton)&&
+      discount >= (f.min_discount||0)&&
+      (f.min_rarity===null||(g.rarity!==null&&g.rarity>=f.min_rarity))&&
+      (f.number_min===null||(g.number!==null&&g.number>=f.number_min))&&
+      (f.number_max===null||(g.number!==null&&g.number<=f.number_max));
+  }).map(g=>({...g,discount_percent:g.floor_ton>0?(g.floor_ton-g.price_ton)/g.floor_ton*100:0}))
+   .sort((a,b)=>a.price_ton-b.price_ton);
+}
+function renderGifts(items,target="giftList"){
+  const el=$(target);
+  if(!items.length){el.innerHTML='<div class="empty">Подходящих предложений пока нет</div>';return;}
+  el.innerHTML=items.map(g=>`
+    <div class="gift">
+      <div class="gift-head"><strong>🎁 ${esc(g.collection)}</strong><span class="price">${Number(g.price_ton).toFixed(3)} TON</span></div>
+      <div class="meta">Модель: ${esc(g.model||"—")} · Символ: ${esc(g.symbol||"—")} · Фон: ${esc(g.backdrop||"—")}</div>
+      <div class="gift-head"><span class="discount">−${Number(g.discount_percent||0).toFixed(1)}%</span><span class="meta">Floor: ${Number(g.floor_ton||0).toFixed(3)} TON</span></div>
+      <div class="meta">Редкость: ${g.rarity==null?"нет данных":Number(g.rarity).toFixed(1)+"%"} · №${g.number||"—"} ${g.demo? "· DEMO":""}</div>
+      <div class="gift-actions"><a href="${esc(g.url||"#")}" target="_blank">Открыть</a><button onclick="toggleFav('${esc(g.slug)}')">${favorites.has(g.slug)?"★ В избранном":"☆ В избранное"}</button></div>
+    </div>`).join("");
+}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function load(){
+  try{
+    me=await api("/api/me");
+    const result=await api("/api/gifts");
+    gifts=result.items||[];
+    const f=await api("/api/filters"); filters=f.items||[];
+    const fav=await api("/api/favorites"); favorites=new Set(fav.items||[]);
+    $("status").textContent=me.data_mode==="demo"?"DEMO":"LIVE";
+    $("giftCount").textContent=gifts.length;
+    $("filterCount").textContent=filters.length;
+    $("scanInfo").textContent="Последнее обновление: "+(result.last_scan||"ожидается");
+    if(result.demo) $("scanInfo").textContent+=" · используются демонстрационные данные";
+    $("accountInfo").textContent=`Telegram ID: ${me.user_id} · ${me.is_pro?"PRO активен":"Бесплатный тариф"} · Режим данных: ${me.data_mode}`;
+    renderGifts(applyFilter(gifts));
+    if(me.user_id && me.user_id===Number(me.user_id)){
+      try{const stats=await api("/api/admin/stats");$("adminBox").classList.remove("hidden");$("adminBox").innerHTML=`<hr><b>Администратор</b><p class="notice">Пользователи: ${stats.users}<br>Фильтры: ${stats.filters}<br>Подарки в кэше: ${stats.cached_gifts}</p>`;}catch(_){}
+    }
+  }catch(e){showError(e);$("status").textContent="OFFLINE";}
+}
+$("applyBtn").onclick=()=>renderGifts(applyFilter(gifts));
+$("saveBtn").onclick=async()=>{
+  try{
+    await api("/api/filters",{method:"POST",body:JSON.stringify(readFilter())});
+    filters=(await api("/api/filters")).items||[];
+    $("filterCount").textContent=filters.length;
+    alert("Поиск сохранён. Уведомления будут приходить при совпадении условий.");
+  }catch(e){showError(e);}
+};
+async function renderFilters(){
+  if(!filters.length){$("filtersList").innerHTML='<div class="empty">Нет сохранённых поисков</div>';return;}
+  $("filtersList").innerHTML=filters.map(f=>`<div class="gift"><b>${esc(f.name)}</b><div class="meta">${esc(f.collection||"Все коллекции")} · до ${f.max_price_ton??"без лимита"} TON · скидка от ${f.min_discount}%</div><button class="btn secondary" onclick="deleteFilter(${f.id})">Удалить</button></div>`).join("");
+}
+window.deleteFilter=async id=>{try{await api("/api/filters/"+id,{method:"DELETE"});filters=(await api("/api/filters")).items||[];$("filterCount").textContent=filters.length;renderFilters();}catch(e){showError(e);}};
+window.toggleFav=async slug=>{
+  try{
+    if(favorites.has(slug)){await api("/api/favorites/"+encodeURIComponent(slug),{method:"DELETE"});favorites.delete(slug);}
+    else{await api("/api/favorites/"+encodeURIComponent(slug),{method:"POST"});favorites.add(slug);}
+    renderGifts(applyFilter(gifts));
+  }catch(e){showError(e);}
+};
+function renderFavorites(){renderGifts(gifts.filter(g=>favorites.has(g.slug)).map(g=>({...g,discount_percent:g.floor_ton>0?(g.floor_ton-g.price_ton)/g.floor_ton*100:0})),"favoritesList");}
+$("proBtn").onclick=()=>{tg?.sendData?.("OPEN_PRO");alert("Для оформления PRO используй команду /pro в чате с ботом. Оплата доступна, если её включил владелец.");};
+load();
+setInterval(load,60000);
+</script>
+</body></html>
